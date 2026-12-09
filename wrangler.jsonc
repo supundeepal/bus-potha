@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "main": ".open-next/worker.js",
+  "main": "custom-worker.ts",
   "name": "bus-potha",
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
@@ -8,5 +8,10 @@
   "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "bus-potha" }],
   // Each page makes several database calls: run next to Supabase (Singapore).
   "placement": { "mode": "smart" },
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  "vars": { "SUPABASE_URL": "https://ktyexlvcwnakjsphjdci.supabase.co" },
+  // Secret (not here): SUPABASE_SECRET_KEY, set with `npx wrangler secret put`
+  // UTC times; must match custom-worker.ts. 03:00 daily / Sunday 03:30 in Sri Lanka.
+  "triggers": { "crons": ["30 21 * * *", "0 22 * * SAT"] },
+  "r2_buckets": [{ "binding": "BACKUPS", "bucket_name": "bus-potha-backups" }]
 }

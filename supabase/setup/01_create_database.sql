@@ -468,7 +468,7 @@ begin
   if new.org_id is null then raise exception 'bus not found'; end if;
   select id into new.duty_day_id from public.duty_days
    where bus_id = new.bus_id and duty_date = new.expense_date;
-  if not public.is_org_owner(new.org_id) then
+  if (select auth.uid()) is not null and not public.is_org_owner(new.org_id) then
     new.entered_by := (select auth.uid());
   end if;
   return new;

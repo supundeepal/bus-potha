@@ -299,6 +299,7 @@ const en: Messages = {
     odometer: "Odometer {a} → {b}",
     noTrips: "No trips.",
     noExpenses: "No expenses.",
+    photosExpired: "To save space, photos are deleted automatically after {days} days. The figures are always kept.",
     back: "‹ Back",
   },
   expense: {

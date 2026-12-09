@@ -297,6 +297,7 @@ const si = {
     odometer: "Odometer {a} → {b}",
     noTrips: "ට්‍රිප් නැත.",
     noExpenses: "වියදම් නැත.",
+    photosExpired: "ඉඩ ඉතිරි කරගන්න ෆොටෝ දින {days}කට පසු ස්වයංක්‍රීයව මකා දමයි. ගණන් හිලව් කිසිවක් මැකෙන්නේ නැහැ.",
     back: "‹ ආපසු",
   },
   expense: {

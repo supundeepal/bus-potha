@@ -7,6 +7,7 @@ import { addDays, isIsoDate } from "@/lib/dates";
 import { formatDateLK, formatLKR, formatTimeLK, todayLK } from "@/lib/format";
 import { getDailySummaries, sumUp } from "@/lib/reports";
 import { receiptUrls, type Expense } from "@/lib/expenses";
+import { PHOTO_MAX_AGE_DAYS } from "@/jobs/photo-cleanup";
 import { tripIncome, type TicketEntry, type Trip } from "@/lib/crew";
 import { Badge, Card } from "@/components/ui/Card";
 import { MoneySummary } from "@/components/Money";
@@ -243,6 +244,10 @@ export default async function BusDay({
             );
           })}
         </ul>
+      )}
+
+      {Date.parse(todayLK()) - Date.parse(date) > PHOTO_MAX_AGE_DAYS * 86_400_000 && (
+        <p className="mt-6 text-sm text-slate-500">{t("dash.photosExpired", { days: PHOTO_MAX_AGE_DAYS })}</p>
       )}
     </>
   );
