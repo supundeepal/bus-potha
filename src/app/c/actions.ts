@@ -79,6 +79,16 @@ export async function closeDay(dutyId: string, _prev: ActionState, fd: FormData)
   return { ok: true };
 }
 
+/**
+ * "Now" for a trip end. start_time comes from the database clock (in
+ * microseconds); if this server's clock is a little behind, plain now() could
+ * be earlier than the start and break the end_time >= start_time rule. The +1
+ * covers the microseconds JavaScript drops when it reads start_time.
+ */
+function endTimeFor(trip: Pick<Trip, "start_time">) {
+  return new Date(Math.max(Date.now(), Date.parse(trip.start_time) + 1)).toISOString();
+}
+
 export type TicketRowInput = { fare: number; start: string; end: string };
 export type TripInput = { rows: TicketRowInput[]; cash: string; notes: string };
 
@@ -120,7 +130,7 @@ export async function saveTrip(tripId: string, input: TripInput, finish: boolean
     const patch: Record<string, unknown> = { cash_no_ticket: cash, notes: String(input.notes ?? "").trim() || null };
     if (finish && trip.status === "in_progress") {
       patch.status = "completed";
-      patch.end_time = new Date().toISOString();
+      patch.end_time = endTimeFor(trip);
     }
     const { error: tripErr } = await supabase.from("trips").update(patch).eq("id", tripId);
     if (tripErr) return { error: "errors.generic" };
@@ -155,7 +165,7 @@ export async function cancelTrip(tripId: string): Promise<ActionState> {
     await writableDuty(trip.duty_day_id);
     const { error } = await supabase
       .from("trips")
-      .update({ status: "cancelled", end_time: new Date().toISOString() })
+      .update({ status: "cancelled", end_time: endTimeFor(trip) })
       .eq("id", tripId);
     if (error) return { error: "errors.generic" };
   } catch (e) {
