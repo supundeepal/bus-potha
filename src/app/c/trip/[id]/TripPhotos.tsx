@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { removePhoto, uploadPhoto } from "@/lib/upload";
 import { Card } from "@/components/ui/Card";
 import { FormError } from "@/components/ui/Field";
+import { CameraIcon } from "@/components/icons";
 
 type Photo = { id: string; path: string; url: string | null };
 
@@ -93,8 +94,9 @@ export function TripPhotos({ tripId, orgId, photos }: { tripId: string; orgId: s
         type="button"
         disabled={busy}
         onClick={() => input.current?.click()}
-        className="flex min-h-14 w-full items-center justify-center rounded-2xl border-2 border-dashed border-brand bg-brand-light/40 text-lg font-semibold text-brand disabled:opacity-50"
+        className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-navy text-lg font-semibold text-white active:bg-brand-dark disabled:opacity-50"
       >
+        <CameraIcon size={22} />
         {busy ? t("trip.uploading") : t("trip.takePhoto")}
       </button>
       {failed && (

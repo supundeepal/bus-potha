@@ -20,8 +20,8 @@ export type DaySummary = {
 /** km_litres = litres bought on days whose km is known (for a fair km/litre). */
 export type Totals = Omit<DaySummary, "bus_id" | "day"> & { km_litres: number };
 
-export type Period = "today" | "yesterday" | "month" | "lastmonth";
-export const PERIODS: Period[] = ["today", "yesterday", "month", "lastmonth"];
+export type Period = "today" | "yesterday" | "week" | "month" | "lastmonth";
+export const PERIODS: Period[] = ["today", "yesterday", "week", "month", "lastmonth"];
 
 /** First and last date (inclusive) of a period, Sri Lanka time. */
 export function periodRange(p: Period, today = todayLK()): { from: string; to: string } {
@@ -30,6 +30,11 @@ export function periodRange(p: Period, today = todayLK()): { from: string; to: s
     case "yesterday": {
       const y = addDays(today, -1);
       return { from: y, to: y };
+    }
+    case "week": {
+      // Week starts on Monday
+      const dow = (new Date(today + "T00:00:00Z").getUTCDay() + 6) % 7;
+      return { from: addDays(today, -dow), to: today };
     }
     case "month":
       return { from: monthStart, to: today };
@@ -77,6 +82,13 @@ export function sumUp(rows: DaySummary[]): Totals {
     }
   }
   return t;
+}
+
+/** Every date from `from` to `to` (inclusive). */
+export function daysBetween(from: string, to: string): string[] {
+  const out: string[] = [];
+  for (let d = from; d <= to; d = addDays(d, 1)) out.push(d);
+  return out;
 }
 
 /** km per litre, only when both are known. */

@@ -4,15 +4,15 @@ import { mkdir } from "node:fs/promises";
 
 const bus = (pad) => `
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="${pad ? 0 : 112}" fill="#0f766e"/>
+  <rect width="512" height="512" rx="${pad ? 0 : 112}" fill="#1e3a8a"/>
   <g transform="translate(256 256) scale(${pad ? 0.72 : 0.9}) translate(-256 -256)">
-    <rect x="120" y="100" width="272" height="280" rx="40" fill="#fff"/>
-    <rect x="150" y="140" width="212" height="110" rx="14" fill="#99f6e4"/>
-    <rect x="150" y="122" width="212" height="10" rx="5" fill="#0f766e"/>
-    <circle cx="180" cy="315" r="22" fill="#fbbf24"/>
-    <circle cx="332" cy="315" r="22" fill="#fbbf24"/>
-    <rect x="150" y="380" width="56" height="44" rx="12" fill="#fff"/>
-    <rect x="306" y="380" width="56" height="44" rx="12" fill="#fff"/>
+    <rect x="120" y="100" width="272" height="280" rx="48" fill="#facc15"/>
+    <rect x="150" y="150" width="212" height="110" rx="20" fill="#dbeafe"/>
+    <rect x="150" y="122" width="212" height="12" rx="6" fill="#a16207"/>
+    <circle cx="182" cy="320" r="22" fill="#1e3a8a"/>
+    <circle cx="330" cy="320" r="22" fill="#1e3a8a"/>
+    <rect x="148" y="380" width="60" height="44" rx="14" fill="#facc15"/>
+    <rect x="304" y="380" width="60" height="44" rx="14" fill="#facc15"/>
   </g>
 </svg>`;
 

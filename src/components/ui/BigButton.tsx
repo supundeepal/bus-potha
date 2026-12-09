@@ -3,8 +3,8 @@ import Link from "next/link";
 type Variant = "primary" | "secondary" | "danger";
 
 const styles: Record<Variant, string> = {
-  primary: "bg-brand text-white active:bg-brand-dark",
-  secondary: "bg-white text-brand border-2 border-brand active:bg-brand-light",
+  primary: "bg-accent text-white active:bg-accent-dark shadow-md shadow-orange-900/20",
+  secondary: "bg-white text-brand-dark border-2 border-brand active:bg-brand-light",
   danger: "bg-red-600 text-white active:bg-red-700",
 };
 

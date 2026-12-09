@@ -43,12 +43,13 @@ export function SmallLink({ href, children }: { href: string; children: React.Re
   );
 }
 
-export function Badge({ tone = "slate", children }: { tone?: "slate" | "red" | "amber" | "green"; children: React.ReactNode }) {
+export function Badge({ tone = "slate", children }: { tone?: "slate" | "red" | "amber" | "green" | "blue"; children: React.ReactNode }) {
   const tones = {
     slate: "bg-slate-100 text-slate-700",
     red: "bg-red-100 text-red-800",
     amber: "bg-amber-100 text-amber-900",
-    green: "bg-teal-100 text-teal-800",
+    green: "bg-emerald-100 text-emerald-800",
+    blue: "bg-brand-light text-brand-dark",
   };
   return <span className={`inline-block rounded-full px-2.5 py-0.5 text-sm font-medium ${tones[tone]}`}>{children}</span>;
 }

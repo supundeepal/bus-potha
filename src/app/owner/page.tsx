@@ -2,19 +2,24 @@ import Link from "next/link";
 import { requireOwner } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { getLocale, getT } from "@/i18n/server";
+import { addDays, daysUntil } from "@/lib/dates";
 import { formatDateLK, todayLK } from "@/lib/format";
-import { getDailySummaries, PERIODS, periodRange, sumUp, type Period } from "@/lib/reports";
+import { daysBetween, getDailySummaries, PERIODS, periodRange, sumUp, type Period } from "@/lib/reports";
 import { Badge, Card, EmptyState } from "@/components/ui/Card";
 import { MoneySummary } from "@/components/Money";
-import type { Bus, DutyDay, Staff } from "@/lib/types";
+import { ExpenseBreakdown, IncomeExpenseChart } from "@/components/Charts";
+import { AlertIcon, ChevronRight, CATEGORY_ICONS } from "@/components/icons";
+import { BUS_EXPIRY_FIELDS, type Bus, type DutyDay, type Staff } from "@/lib/types";
 import type { MessageKey } from "@/i18n/translate";
 
 const periodLabel: Record<Period, MessageKey> = {
   today: "dash.today",
   yesterday: "dash.yesterday",
+  week: "dash.week",
   month: "dash.month",
   lastmonth: "dash.lastMonth",
 };
+const TABS: Period[] = ["today", "yesterday", "week", "month"];
 
 export default async function OwnerDashboard({ searchParams }: { searchParams: Promise<{ p?: string }> }) {
   const sp = await searchParams;
@@ -24,24 +29,29 @@ export default async function OwnerDashboard({ searchParams }: { searchParams: P
   const locale = await getLocale();
   const { from, to } = periodRange(period);
   const singleDay = from === to;
+  // The chart shows at least a week so a single day has context
+  const chartFrom = singleDay ? addDays(to, -6) : from;
   const supabase = await createClient();
 
-  const [rows, { data: buses }, { data: duties }, { data: staff }, { data: running }] = await Promise.all([
-    getDailySummaries(owner.orgId, from, to),
-    supabase.from("buses").select("id, reg_no, nickname, active").eq("org_id", owner.orgId).order("reg_no"),
-    singleDay
-      ? supabase.from("duty_days").select("*").eq("org_id", owner.orgId).eq("duty_date", from)
-      : Promise.resolve({ data: [] }),
-    supabase.from("staff").select("id, full_name").eq("org_id", owner.orgId),
-    period === "today"
-      ? supabase.from("trips").select("bus_id, trip_no").eq("org_id", owner.orgId).eq("status", "in_progress")
-      : Promise.resolve({ data: [] }),
-  ]);
-  const busList = ((buses ?? []) as Pick<Bus, "id" | "reg_no" | "nickname" | "active">[]).filter(
-    (b) => b.active || rows.some((r) => r.bus_id === b.id),
-  );
+  const [chartRows, { data: buses }, { data: duties }, { data: staff }, { data: running }, { data: expenseRows }] =
+    await Promise.all([
+      getDailySummaries(owner.orgId, chartFrom, to),
+      supabase.from("buses").select("*").eq("org_id", owner.orgId).order("reg_no"),
+      singleDay
+        ? supabase.from("duty_days").select("*").eq("org_id", owner.orgId).eq("duty_date", from)
+        : Promise.resolve({ data: [] }),
+      supabase.from("staff").select("id, full_name, role, driving_licence_expiry, active").eq("org_id", owner.orgId),
+      period === "today"
+        ? supabase.from("trips").select("bus_id, trip_no").eq("org_id", owner.orgId).eq("status", "in_progress")
+        : Promise.resolve({ data: [] }),
+      supabase.from("expenses").select("category, amount").eq("org_id", owner.orgId).gte("expense_date", from).lte("expense_date", to),
+    ]);
+  const rows = chartRows.filter((r) => r.day >= from && r.day <= to);
+  const allBuses = (buses ?? []) as Bus[];
+  const busList = allBuses.filter((b) => b.active || rows.some((r) => r.bus_id === b.id));
   const dutyList = (duties ?? []) as DutyDay[];
-  const nameOf = (id: string | null) => ((staff ?? []) as Pick<Staff, "id" | "full_name">[]).find((s) => s.id === id)?.full_name;
+  const staffList = (staff ?? []) as Pick<Staff, "id" | "full_name" | "role" | "driving_licence_expiry" | "active">[];
+  const nameOf = (id: string | null) => staffList.find((s) => s.id === id)?.full_name;
 
   if (busList.length === 0) {
     return (
@@ -61,17 +71,56 @@ export default async function OwnerDashboard({ searchParams }: { searchParams: P
     );
   }
 
+  // Expiry reminders (bus papers + driving licences) within 30 days
+  const alerts = [
+    ...allBuses
+      .filter((b) => b.active)
+      .flatMap((b) =>
+        BUS_EXPIRY_FIELDS.filter(([k]) => b[k]).map(([k, label]) => ({
+          key: b.id + k,
+          who: b.reg_no,
+          label: t(label),
+          days: daysUntil(b[k]!),
+          href: `/owner/buses/${b.id}`,
+        })),
+      ),
+    ...staffList
+      .filter((s) => s.active && s.driving_licence_expiry)
+      .map((s) => ({
+        key: s.id,
+        who: s.full_name,
+        label: t("dash.licence"),
+        days: daysUntil(s.driving_licence_expiry!),
+        href: `/owner/staff/${s.id}`,
+      })),
+  ]
+    .filter((a) => a.days <= 30)
+    .sort((a, b) => a.days - b.days);
+
   const total = sumUp(rows);
+  const byDay = new Map<string, { income: number; expenses: number }>();
+  for (const r of chartRows) {
+    const d = byDay.get(r.day) ?? { income: 0, expenses: 0 };
+    d.income += r.income;
+    d.expenses += r.expenses + r.wages;
+    byDay.set(r.day, d);
+  }
+  const points = daysBetween(chartFrom, to).map((day) => ({ day, ...(byDay.get(day) ?? { income: 0, expenses: 0 }) }));
+  const byCat = new Map<string, number>();
+  for (const e of (expenseRows ?? []) as { category: string; amount: number }[])
+    byCat.set(e.category, (byCat.get(e.category) ?? 0) + Number(e.amount));
+  const breakdown = [...byCat].map(([category, amount]) => ({ category: category as keyof typeof CATEGORY_ICONS, amount }));
+
   return (
     <>
       <nav className="mb-4 grid grid-cols-4 gap-1 rounded-2xl bg-slate-200 p-1" aria-label="period">
-        {PERIODS.map((p) => (
+        {TABS.map((p) => (
           <Link
             key={p}
             href={p === "today" ? "/owner" : `/owner?p=${p}`}
             aria-current={p === period ? "page" : undefined}
             className={`flex min-h-11 items-center justify-center rounded-xl px-1 text-center text-sm font-semibold leading-tight ${
-              p === period ? "bg-white text-brand shadow-sm" : "text-slate-600"
+              p === period ? "bg-brand text-white shadow-sm" : "text-slate-700"
             }`}
           >
             {t(periodLabel[p])}
@@ -79,15 +128,53 @@ export default async function OwnerDashboard({ searchParams }: { searchParams: P
         ))}
       </nav>
 
-      <p className="mb-2 text-slate-600">
-        {singleDay ? formatDateLK(from, locale) : `${formatDateLK(from, locale)} – ${formatDateLK(to, locale)}`}
-      </p>
-      <Card className="mb-6">
+      <div className="mb-2 flex items-baseline justify-between gap-2">
+        <p className="font-medium text-slate-700">
+          {singleDay ? formatDateLK(from, locale) : `${formatDateLK(from, locale)} – ${formatDateLK(to, locale)}`}
+        </p>
+        {period === "month" && (
+          <Link href="/owner?p=lastmonth" className="text-sm font-semibold text-brand">
+            ‹ {t("dash.lastMonth")}
+          </Link>
+        )}
+        {period === "lastmonth" && (
+          <Link href="/owner?p=month" className="text-sm font-semibold text-brand">
+            {t("dash.month")} ›
+          </Link>
+        )}
+      </div>
+      <Card className="mb-4">
         <MoneySummary totals={total} t={t} big />
       </Card>
 
+      {alerts.length > 0 && (
+        <Card className="mb-4 border-l-4 border-amber-500">
+          <h2 className="mb-2 flex items-center gap-2 font-bold text-amber-900">
+            <AlertIcon size={20} /> {t("dash.alerts")}
+          </h2>
+          <ul className="divide-y divide-slate-100">
+            {alerts.slice(0, 6).map((a) => (
+              <li key={a.key}>
+                <Link href={a.href} className="flex min-h-11 items-center gap-2 py-1.5 text-[15px]">
+                  <span className="min-w-0 flex-1">
+                    <b>{a.who}</b> · {a.label}
+                  </span>
+                  <Badge tone={a.days < 0 ? "red" : "amber"}>
+                    {a.days < 0 ? t("bus.expired") : t("bus.expiresIn", { n: a.days })}
+                  </Badge>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
+      <Card className="mb-4">
+        <IncomeExpenseChart points={points} t={t} highlight={singleDay ? to : undefined} />
+      </Card>
+
       <h2 className="mb-3 text-lg font-bold">{t("dash.perBus")}</h2>
-      <ul className="space-y-3">
+      <ul className="mb-4 space-y-3">
         {busList.map((b) => {
           const busRows = rows.filter((r) => r.bus_id === b.id);
           const duty = dutyList.find((d) => d.bus_id === b.id);
@@ -108,7 +195,7 @@ export default async function OwnerDashboard({ searchParams }: { searchParams: P
                       </p>
                     )}
                   </div>
-                  <div className="flex shrink-0 items-center gap-2">
+                  <div className="flex shrink-0 items-center gap-1">
                     {run ? (
                       <Badge tone="amber">{t("dash.running", { n: run.trip_no })}</Badge>
                     ) : singleDay && duty ? (
@@ -118,9 +205,7 @@ export default async function OwnerDashboard({ searchParams }: { searchParams: P
                     ) : period === "today" && !duty ? (
                       <Badge tone="amber">{t("duty.notAssigned")}</Badge>
                     ) : null}
-                    <span aria-hidden className="text-2xl text-slate-400">
-                      ›
-                    </span>
+                    <ChevronRight size={20} className="text-slate-400" />
                   </div>
                 </div>
                 <MoneySummary totals={sumUp(busRows)} t={t} />
@@ -129,6 +214,12 @@ export default async function OwnerDashboard({ searchParams }: { searchParams: P
           );
         })}
       </ul>
+
+      {breakdown.length > 0 && (
+        <Card className="mb-4">
+          <ExpenseBreakdown rows={breakdown} t={t} />
+        </Card>
+      )}
       {period === "today" && todayLK() === from && rows.length === 0 && (
         <p className="mt-4 text-center text-sm text-slate-500">{t("dash.noData")}</p>
       )}

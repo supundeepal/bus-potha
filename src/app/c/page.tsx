@@ -7,6 +7,7 @@ import { Badge, Card, EmptyState } from "@/components/ui/Card";
 import { BigLink } from "@/components/ui/BigButton";
 import type { Bus, DutyDay, Route } from "@/lib/types";
 import type { Expense } from "@/lib/expenses";
+import { BusIllustration, GaugeIcon, PlayIcon, RouteIcon, UserIcon } from "@/components/icons";
 import { CloseDayForm, StartDayForm, StartTripButtons } from "./DutyForms";
 
 export default async function CrewHome() {
@@ -65,37 +66,45 @@ export default async function CrewHome() {
               : t(`conductor.${dir}`);
           return (
             <div key={duty.id} className="space-y-4">
-              <Card>
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="text-2xl font-bold">
-                      {bus?.reg_no}
-                      {bus?.nickname && <span className="text-lg font-normal text-slate-500"> · {bus.nickname}</span>}
-                    </p>
-                    {route && (
-                      <p className="text-brand">
-                        {route.route_no && <span className="font-semibold">{route.route_no} </span>}
-                        {route.name}
-                      </p>
-                    )}
-                  </div>
-                  <div className="shrink-0 whitespace-nowrap">
+              <section className="overflow-hidden rounded-2xl bg-white shadow-sm">
+                <div className="relative bg-gradient-to-b from-sky-200 to-blue-100 px-6 pt-4">
+                  <BusIllustration className="mx-auto block w-full max-w-72" />
+                  <div className="absolute right-3 top-3 whitespace-nowrap">
                     <StatusBadge duty={duty} t={t} />
                   </div>
                 </div>
-                {duty.duty_date !== todayLK() && <p className="mt-2 font-medium text-amber-800">{t("conductor.yesterdayOpen")}</p>}
-                {partner && (
-                  <p className="mt-2 text-slate-600">
-                    {t(me.role === "conductor" ? "conductor.driverIs" : "conductor.conductorIs", { name: nameOf(partner) ?? "" })}
+                <div className="space-y-1.5 p-4">
+                  <p className="text-2xl font-bold tracking-wide">
+                    {bus?.reg_no}
+                    {bus?.nickname && <span className="text-lg font-normal text-slate-500"> · {bus.nickname}</span>}
                   </p>
-                )}
-                {duty.start_odometer !== null && (
-                  <p className="text-slate-600">{t("conductor.odoAt", { n: duty.start_odometer.toLocaleString("en-LK") })}</p>
-                )}
-                {duty.status === "closed" && (
-                  <p className="mt-2 font-semibold text-slate-800">{t("conductor.closed", { km: duty.km ?? 0 })}</p>
-                )}
-              </Card>
+                  {route && (
+                    <p className="flex items-center gap-2 font-medium text-slate-800">
+                      <RouteIcon size={20} className="shrink-0 text-brand" />
+                      <span>
+                        {route.route_no && <b className="text-brand">{route.route_no} </b>}
+                        {route.name}
+                      </span>
+                    </p>
+                  )}
+                  {partner && (
+                    <p className="flex items-center gap-2 text-slate-700">
+                      <UserIcon size={20} className="shrink-0 text-brand" />
+                      {t(me.role === "conductor" ? "conductor.driverIs" : "conductor.conductorIs", { name: nameOf(partner) ?? "" })}
+                    </p>
+                  )}
+                  {duty.start_odometer !== null && (
+                    <p className="flex items-center gap-2 text-slate-700">
+                      <GaugeIcon size={20} className="shrink-0 text-brand" />
+                      {t("conductor.odoAt", { n: duty.start_odometer.toLocaleString("en-LK") })}
+                    </p>
+                  )}
+                  {duty.duty_date !== todayLK() && <p className="font-medium text-amber-800">{t("conductor.yesterdayOpen")}</p>}
+                  {duty.status === "closed" && (
+                    <p className="font-semibold text-slate-800">{t("conductor.closed", { km: duty.km ?? 0 })}</p>
+                  )}
+                </div>
+              </section>
 
               {writable && duty.start_odometer === null && (
                 <StartDayForm dutyId={duty.id} lastOdo={await lastOdometer(duty.bus_id, duty.duty_date)} />
@@ -104,7 +113,8 @@ export default async function CrewHome() {
               {writable && duty.start_odometer !== null && (
                 running ? (
                   <BigLink href={`/c/trip/${running.id}`} className="min-h-20 text-xl">
-                    {t("conductor.continueTrip", { n: running.trip_no })} ›
+                    <PlayIcon size={26} />
+                    {t("conductor.continueTrip", { n: running.trip_no })}
                   </BigLink>
                 ) : (
                   <StartTripButtons
@@ -133,7 +143,7 @@ export default async function CrewHome() {
                     {[...dutyTrips].reverse().map((x) => {
                       const row = (
                         <div className={`flex min-h-14 items-center gap-3 py-2 ${x.status === "cancelled" ? "opacity-50" : ""}`}>
-                          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-light font-bold text-brand">
+                          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-light font-bold text-brand-dark">
                             {x.trip_no}
                           </span>
                           <div className="min-w-0 flex-1">

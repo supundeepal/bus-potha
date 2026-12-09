@@ -7,6 +7,7 @@ import { Field, FormError, SelectField } from "@/components/ui/Field";
 import { BigButton } from "@/components/ui/BigButton";
 import { Card } from "@/components/ui/Card";
 import { removePhoto, uploadPhoto } from "@/lib/upload";
+import { CameraIcon, CATEGORY_ICONS } from "@/components/icons";
 import type { ActionState } from "@/lib/form";
 
 const ALL = ["fuel", "repair", "tyres", "service", "police", "parking", "food", "toll", "other"] as const;
@@ -109,20 +110,27 @@ export function ExpenseForm({
       <Card>
         <p className="mb-2 text-[15px] font-medium text-slate-800">{t("expense.category")}</p>
         <div className="grid grid-cols-3 gap-2" role="radiogroup">
-          {categories.map((c) => (
-            <button
-              key={c}
-              type="button"
-              role="radio"
-              aria-checked={category === c}
-              onClick={() => setCategory(c)}
-              className={`min-h-14 rounded-xl border-2 px-1 text-[15px] font-semibold ${
-                category === c ? "border-brand bg-brand text-white" : "border-slate-200 bg-white text-slate-800"
-              }`}
-            >
-              {t(`expenseCategory.${c}`)}
-            </button>
-          ))}
+          {categories.map((c) => {
+            const Icon = CATEGORY_ICONS[c];
+            const on = category === c;
+            return (
+              <button
+                key={c}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                onClick={() => setCategory(c)}
+                className={`flex min-h-22 flex-col items-center justify-center gap-1 rounded-2xl border-2 px-1 py-2 text-[14px] font-semibold leading-tight ${
+                  on ? "border-accent bg-accent text-white shadow-md" : "border-slate-200 bg-white text-slate-800"
+                }`}
+              >
+                <span className={`flex size-10 items-center justify-center rounded-xl ${on ? "bg-white/20" : "bg-accent-light text-accent-dark"}`}>
+                  <Icon size={24} />
+                </span>
+                {t(`expenseCategory.${c}`)}
+              </button>
+            );
+          })}
         </div>
       </Card>
 
@@ -196,8 +204,9 @@ export function ExpenseForm({
         <button
           type="button"
           onClick={() => fileInput.current?.click()}
-          className="flex min-h-14 w-full items-center justify-center rounded-2xl border-2 border-dashed border-brand bg-brand-light/40 text-lg font-semibold text-brand"
+          className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-navy text-lg font-semibold text-white active:bg-brand-dark"
         >
+          <CameraIcon size={22} />
           {preview && !removed ? t("expense.changePhoto") : t("expense.takePhoto")}
         </button>
       </Card>

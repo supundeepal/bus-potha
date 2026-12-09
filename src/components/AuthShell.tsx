@@ -1,6 +1,6 @@
-import Image from "next/image";
 import Link from "next/link";
 import { LangSwitch } from "@/components/LangSwitch";
+import { Logo } from "@/components/icons";
 
 /** Simple centered layout for login / signup screens. */
 export function AuthShell({ title, children }: { title: string; children: React.ReactNode }) {
@@ -8,7 +8,7 @@ export function AuthShell({ title, children }: { title: string; children: React.
     <main className="mx-auto flex min-h-dvh max-w-md flex-col px-5 pb-10 pt-4">
       <header className="flex items-center justify-between">
         <Link href="/" aria-label="Home">
-          <Image src="/icons/icon-192.png" alt="" width={40} height={40} className="rounded-xl" />
+          <Logo size={44} />
         </Link>
         <LangSwitch />
       </header>

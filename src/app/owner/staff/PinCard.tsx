@@ -19,7 +19,7 @@ export function PinCard({ name, phone, pin }: { name: string; phone: string; pin
         <span className="text-slate-600">{t("staff.pinPhone")}</span>
         <span className="font-semibold">{formatLkMobile(phone)}</span>
       </div>
-      <p className="rounded-xl bg-teal-50 py-4 text-center font-mono text-5xl font-bold tracking-[0.3em] text-brand">
+      <p className="rounded-xl bg-brand-light py-4 text-center font-mono text-5xl font-bold tracking-[0.3em] text-brand">
         {pin}
       </p>
       <p className="text-[15px] text-amber-800">{t("staff.pinNote")}</p>

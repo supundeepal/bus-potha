@@ -1,9 +1,17 @@
 @import "tailwindcss";
 
 @theme {
-  --color-brand: #0f766e;        /* teal-700 */
-  --color-brand-dark: #115e59;   /* teal-800 */
-  --color-brand-light: #ccfbf1;  /* teal-100 */
+  /* Theme C: deep blue for trust + orange for the main action (visible in sunlight) */
+  --color-navy: #172554;         /* blue-950 — header, sidebar */
+  --color-brand: #1d4ed8;        /* blue-700 — links, selected states */
+  --color-brand-dark: #1e3a8a;   /* blue-900 */
+  --color-brand-light: #dbeafe;  /* blue-100 */
+  --color-accent: #ea580c;       /* orange-600 — primary action buttons */
+  --color-accent-dark: #c2410c;  /* orange-700 */
+  --color-accent-light: #ffedd5; /* orange-100 */
+  --color-bus: #facc15;          /* yellow-400 — the bus logo */
+  --color-income: #0d9488;       /* teal-600 — chart series (validated with expense) */
+  --color-expense: #e11d48;      /* rose-600 */
   --font-sans: var(--font-sinhala), system-ui, sans-serif;
 }
 
@@ -12,7 +20,7 @@ html {
 }
 
 body {
-  background: #f1f5f9;           /* slate-100 */
+  background: #eef2f7;
   color: #0f172a;                /* slate-900 */
   font-family: var(--font-sans);
   /* Sinhala needs a little more line height to stay readable */

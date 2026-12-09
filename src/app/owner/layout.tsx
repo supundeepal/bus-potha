@@ -10,7 +10,9 @@ export default async function OwnerLayout({ children }: { children: React.ReactN
     <>
       <AppHeader title={owner.orgName} subtitle={t("roles.owner")} />
       <OwnerNav />
-      <main className="mx-auto max-w-3xl px-4 pb-16 pt-5">{children}</main>
+      <div className="md:pl-56">
+        <main className="mx-auto max-w-3xl px-4 pb-28 pt-5 md:pb-12">{children}</main>
+      </div>
     </>
   );
 }

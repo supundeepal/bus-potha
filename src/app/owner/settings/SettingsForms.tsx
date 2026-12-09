@@ -47,7 +47,7 @@ export function FareEditor({ fares }: { fares: FareValue[] }) {
               disabled={removing}
               onClick={() => startRemove(() => removeFare(f.id))}
               aria-label={`${t("common.remove")} ${Number(f.amount)}`}
-              className="flex size-11 items-center justify-center rounded-full text-xl text-teal-900 active:bg-teal-200"
+              className="flex size-11 items-center justify-center rounded-full text-xl text-brand-dark active:bg-blue-200"
             >
               ×
             </button>

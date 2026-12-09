@@ -8,6 +8,7 @@ import { BigButton } from "@/components/ui/BigButton";
 import { Card } from "@/components/ui/Card";
 import type { ActionState } from "@/lib/form";
 import type { Direction } from "@/lib/crew";
+import { PlayIcon } from "@/components/icons";
 import { closeDay, startDay, startTrip } from "./actions";
 
 export function StartDayForm({ dutyId, lastOdo }: { dutyId: string; lastOdo: number | null }) {
@@ -58,9 +59,10 @@ export function StartTripButtons({
             type="button"
             variant={i === 0 ? "primary" : "secondary"}
             disabled={pending}
-            className="min-h-16 text-xl"
+            className={i === 0 ? "min-h-20 text-xl" : "min-h-14 text-lg"}
             onClick={() => startTransition(async () => setResult(await startTrip(dutyId, o.dir)))}
           >
+            {i === 0 && <PlayIcon size={26} className="shrink-0" />}
             {pending ? t("common.loading") : o.label}
           </BigButton>
         ))}

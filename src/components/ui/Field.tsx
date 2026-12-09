@@ -101,7 +101,7 @@ export function FormError({ message }: { message?: string }) {
 export function FormSuccess({ message }: { message?: string }) {
   if (!message) return null;
   return (
-    <p role="status" className="rounded-xl bg-teal-50 px-4 py-3 text-[15px] font-medium text-teal-800">
+    <p role="status" className="rounded-xl bg-emerald-50 px-4 py-3 text-[15px] font-medium text-emerald-800">
       {message}
     </p>
   );

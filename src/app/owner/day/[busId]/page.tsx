@@ -146,7 +146,7 @@ export default async function BusDay({
               <li key={x.id}>
                 <Card className={cancelled ? "opacity-50" : ""}>
                   <div className="flex items-start gap-3">
-                    <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-light font-bold text-brand">
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-light font-bold text-brand-dark">
                       {x.trip_no}
                     </span>
                     <div className="min-w-0 flex-1">
