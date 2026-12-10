@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { requireOwner } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { requiredNumber, requiredText, toState, type ActionState } from "@/lib/form";
+import { checkbox, requiredNumber, requiredText, toState, type ActionState } from "@/lib/form";
+import type { PaySettings } from "@/lib/pay";
 
 export async function saveBusinessName(_prev: ActionState, fd: FormData): Promise<ActionState> {
   const owner = await requireOwner();
@@ -43,4 +44,22 @@ export async function removeFare(id: string) {
   const supabase = await createClient();
   await supabase.from("fare_values").update({ active: false }).eq("id", id).eq("org_id", owner.orgId);
   revalidatePath("/owner/settings");
+}
+
+/** The pay on/off switches, kept in organizations.settings.pay. */
+export async function savePaySettings(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  const owner = await requireOwner();
+  const supabase = await createClient();
+  const { data } = await supabase.from("organizations").select("settings").eq("id", owner.orgId).single();
+  const pay: PaySettings = {
+    crewTakesPay: checkbox(fd, "crewTakesPay"),
+    staffSeePay: checkbox(fd, "staffSeePay"),
+    advances: checkbox(fd, "advances"),
+  };
+  const settings = { ...((data?.settings as object | null) ?? {}), pay };
+  const { error } = await supabase.from("organizations").update({ settings }).eq("id", owner.orgId);
+  if (error) return { error: "errors.generic" };
+  revalidatePath("/owner", "layout");
+  revalidatePath("/c", "layout");
+  return { ok: true, message: "pay.saved" };
 }

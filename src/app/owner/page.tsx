@@ -40,7 +40,7 @@ export default async function OwnerDashboard({ searchParams }: { searchParams: P
       singleDay
         ? supabase.from("duty_days").select("*").eq("org_id", owner.orgId).eq("duty_date", from)
         : Promise.resolve({ data: [] }),
-      supabase.from("staff").select("id, full_name, role, driving_licence_expiry, active").eq("org_id", owner.orgId),
+      supabase.from("staff").select("id, full_name, role, driving_licence_expiry, active, pay_type, pay_rate").eq("org_id", owner.orgId),
       period === "today"
         ? supabase.from("trips").select("bus_id, trip_no").eq("org_id", owner.orgId).eq("status", "in_progress")
         : Promise.resolve({ data: [] }),
@@ -50,7 +50,10 @@ export default async function OwnerDashboard({ searchParams }: { searchParams: P
   const allBuses = (buses ?? []) as Bus[];
   const busList = allBuses.filter((b) => b.active || rows.some((r) => r.bus_id === b.id));
   const dutyList = (duties ?? []) as DutyDay[];
-  const staffList = (staff ?? []) as Pick<Staff, "id" | "full_name" | "role" | "driving_licence_expiry" | "active">[];
+  const staffList = (staff ?? []) as Pick<
+    Staff,
+    "id" | "full_name" | "role" | "driving_licence_expiry" | "active" | "pay_type" | "pay_rate"
+  >[];
   const nameOf = (id: string | null) => staffList.find((s) => s.id === id)?.full_name;
 
   if (busList.length === 0) {
@@ -72,6 +75,36 @@ export default async function OwnerDashboard({ searchParams }: { searchParams: P
   }
 
   // Expiry reminders (bus papers + driving licences) within 30 days
+  // Closed days of the last week where a paid crew member has no wage written yet
+  const weekAgo = addDays(todayLK(), -7);
+  const { data: closedRows } = await supabase
+    .from("duty_days")
+    .select("id, bus_id, duty_date, conductor_id, driver_id")
+    .eq("org_id", owner.orgId)
+    .eq("status", "closed")
+    .gte("duty_date", weekAgo)
+    .order("duty_date", { ascending: false });
+  const closed = (closedRows ?? []) as Pick<DutyDay, "id" | "bus_id" | "duty_date" | "conductor_id" | "driver_id">[];
+  const { data: paidRows } = closed.length
+    ? await supabase.from("staff_payments").select("duty_day_id, staff_id").eq("kind", "wage").in("duty_day_id", closed.map((d) => d.id))
+    : { data: [] };
+  const paidSet = new Set((paidRows ?? []).map((p) => `${p.duty_day_id}:${p.staff_id}`));
+  const unpaid = closed.flatMap((d) =>
+    [d.conductor_id, d.driver_id].flatMap((id) => {
+      const s = staffList.find((x) => x.id === id);
+      if (!s || s.pay_type === "none" || !(Number(s.pay_rate) > 0) || paidSet.has(`${d.id}:${s.id}`)) return [];
+      return [
+        {
+          key: `${d.id}:${s.id}`,
+          name: s.full_name,
+          bus: allBuses.find((b) => b.id === d.bus_id)?.reg_no ?? "",
+          date: d.duty_date,
+          href: `/owner/day/${d.bus_id}?date=${d.duty_date}`,
+        },
+      ];
+    }),
+  );
+
   const alerts = [
     ...allBuses
       .filter((b) => b.active)
@@ -146,6 +179,24 @@ export default async function OwnerDashboard({ searchParams }: { searchParams: P
       <Card className="mb-4">
         <MoneySummary totals={total} t={t} big />
       </Card>
+
+      {unpaid.length > 0 && (
+        <Card className="mb-4 border-l-4 border-accent">
+          <h2 className="mb-2 font-bold">{t("pay.unpaidTitle")}</h2>
+          <ul className="divide-y divide-slate-100">
+            {unpaid.slice(0, 6).map((u) => (
+              <li key={u.key}>
+                <Link href={u.href} className="flex min-h-11 items-center gap-2 py-1.5 text-[15px]">
+                  <span className="min-w-0 flex-1">
+                    <b>{u.name}</b> · {u.bus} · {formatDateLK(u.date, locale)}
+                  </span>
+                  <ChevronRight size={18} className="text-slate-400" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
 
       {alerts.length > 0 && (
         <Card className="mb-4 border-l-4 border-amber-500">

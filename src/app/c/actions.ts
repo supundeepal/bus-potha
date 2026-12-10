@@ -4,13 +4,18 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { canConduct, getMyDuty, type Direction, type Trip } from "@/lib/crew";
-import { FormError, requiredNumber, toState, type ActionState } from "@/lib/form";
+import { FormError, optNumber, requiredNumber, toState, type ActionState } from "@/lib/form";
+import { getPaySettings, writeCrewPay } from "@/lib/crew-pay";
 
 /** The conductor's duty, only if they may still write to it. */
 async function writableDuty(dutyId: string) {
+  return (await writableDutyAndMe(dutyId)).duty;
+}
+
+async function writableDutyAndMe(dutyId: string) {
   const { me, duty } = await getMyDuty(dutyId);
   if (!duty || !canConduct(me, duty)) throw new FormError("conductor.notAllowed");
-  return duty;
+  return { me, duty };
 }
 
 /** Morning: record the start odometer. */
@@ -59,7 +64,7 @@ export async function startTrip(dutyId: string, direction: Direction): Promise<A
 /** Night: record the end odometer and close the day. */
 export async function closeDay(dutyId: string, _prev: ActionState, fd: FormData): Promise<ActionState> {
   try {
-    const duty = await writableDuty(dutyId);
+    const { me, duty } = await writableDutyAndMe(dutyId);
     const end_odometer = requiredNumber(fd, "end_odometer", { integer: true });
     if (duty.start_odometer !== null && end_odometer < duty.start_odometer) return { error: "conductor.odoTooLow" };
     if (duty.start_odometer !== null && end_odometer - duty.start_odometer > 1500) return { error: "conductor.odoTooHigh" };
@@ -70,6 +75,17 @@ export async function closeDay(dutyId: string, _prev: ActionState, fd: FormData)
       .eq("duty_day_id", duty.id)
       .eq("status", "in_progress");
     if (count) return { error: "conductor.finishTripFirst" };
+    // Wages taken from the collection (only when the owner switched this on)
+    if ((await getPaySettings(duty.org_id)).crewTakesPay) {
+      const amounts = [duty.conductor_id, duty.driver_id]
+        .filter((id): id is string => Boolean(id))
+        .map((staffId) => ({ staffId, amount: optNumber(fd, `pay_${staffId}`) ?? 0 }));
+      try {
+        await writeCrewPay(me, duty, amounts);
+      } catch {
+        return { error: "errors.generic" };
+      }
+    }
     const { error } = await supabase.from("duty_days").update({ end_odometer, status: "closed" }).eq("id", dutyId);
     if (error) return { error: "errors.generic" };
   } catch (e) {

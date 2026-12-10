@@ -12,6 +12,8 @@ import { tripIncome, type TicketEntry, type Trip } from "@/lib/crew";
 import { Badge, Card } from "@/components/ui/Card";
 import { MoneySummary } from "@/components/Money";
 import type { DutyDay, Route, Staff } from "@/lib/types";
+import { suggestedPay, type Payment } from "@/lib/pay";
+import { DayPayRow, type DayPayPerson } from "./DayPay";
 
 const navBtn =
   "flex min-h-11 items-center justify-center rounded-xl bg-white px-4 text-[15px] font-semibold shadow-sm active:bg-slate-50";
@@ -35,24 +37,27 @@ export default async function BusDay({
     supabase.from("buses").select("id, reg_no, nickname").eq("id", busId).eq("org_id", owner.orgId).maybeSingle(),
     supabase.from("duty_days").select("*").eq("bus_id", busId).eq("org_id", owner.orgId).eq("duty_date", date).maybeSingle(),
     supabase.from("expenses").select("*").eq("bus_id", busId).eq("org_id", owner.orgId).eq("expense_date", date).order("created_at"),
-    supabase.from("staff").select("id, user_id, full_name").eq("org_id", owner.orgId),
+    supabase.from("staff").select("id, user_id, full_name, role, pay_type, pay_rate").eq("org_id", owner.orgId),
     getDailySummaries(owner.orgId, date, date, busId),
   ]);
   if (!bus) notFound();
   const duty = dutyRow as DutyDay | null;
-  const staffList = (staff ?? []) as Pick<Staff, "id" | "user_id" | "full_name">[];
+  const staffList = (staff ?? []) as Pick<Staff, "id" | "user_id" | "full_name" | "role" | "pay_type" | "pay_rate">[];
   const expenses = (expRows ?? []) as Expense[];
 
   let trips: Trip[] = [];
   let entries: TicketEntry[] = [];
   let photos: { trip_id: string; storage_path: string }[] = [];
   let route: Route | null = null;
+  let wages: Payment[] = [];
   if (duty) {
-    const [{ data: tr }, { data: rt }] = await Promise.all([
+    const [{ data: tr }, { data: rt }, { data: wg }] = await Promise.all([
       supabase.from("trips").select("*").eq("duty_day_id", duty.id).order("trip_no"),
       duty.route_id ? supabase.from("routes").select("*").eq("id", duty.route_id).maybeSingle() : Promise.resolve({ data: null }),
+      supabase.from("staff_payments").select("*").eq("duty_day_id", duty.id).eq("kind", "wage").order("created_at"),
     ]);
     trips = (tr ?? []) as Trip[];
+    wages = (wg ?? []) as Payment[];
     route = rt as Route | null;
     if (trips.length) {
       const ids = trips.map((x) => x.id);
@@ -77,6 +82,27 @@ export default async function BusDay({
     route ? (dir === "up" ? `${route.start_point} → ${route.end_point}` : `${route.end_point} → ${route.start_point}`) : t(`conductor.${dir}`);
   const who = (uid: string | null) =>
     (uid && staffList.find((s) => s.user_id === uid)?.full_name) || (uid === owner.userId ? t("expense.byOwner") : "—");
+
+  const dayIncome = trips
+    .filter((x) => x.status !== "cancelled")
+    .reduce((n, x) => n + tripIncome(x, entries.filter((e) => e.trip_id === x.id)), 0);
+  const completed = trips.filter((x) => x.status === "completed").length;
+  const payPeople: DayPayPerson[] = duty
+    ? [duty.conductor_id, duty.driver_id].flatMap((id) => {
+        const s = staffList.find((x) => x.id === id);
+        if (!s) return [];
+        return [
+          {
+            staffId: s.id,
+            name: s.full_name,
+            roleLabel: t(`roles.${s.role}`),
+            suggested: suggestedPay(s, { trips: completed, income: dayIncome }),
+            hasRate: s.pay_type !== "none" && Number(s.pay_rate) > 0,
+            paid: wages.filter((w) => w.staff_id === s.id).map((w) => ({ id: w.id, amount: Number(w.amount), by: who(w.entered_by) })),
+          },
+        ];
+      })
+    : [];
 
   return (
     <>
@@ -131,6 +157,17 @@ export default async function BusDay({
               {duty.km !== null && ` · ${t("dash.km", { n: duty.km })}`}
             </p>
           )}
+        </Card>
+      )}
+
+      {duty && payPeople.length > 0 && (trips.length > 0 || wages.length > 0) && (
+        <Card className="mb-4">
+          <h2 className="font-bold">{t("pay.dayTitle")}</h2>
+          <div className="divide-y divide-slate-100">
+            {payPeople.map((p) => (
+              <DayPayRow key={p.staffId} dutyId={duty.id} p={p} />
+            ))}
+          </div>
         </Card>
       )}
 

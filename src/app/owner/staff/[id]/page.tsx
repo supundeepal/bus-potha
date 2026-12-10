@@ -1,4 +1,6 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ChevronRight } from "@/components/icons";
 import { requireOwner } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { getT } from "@/i18n/server";
@@ -24,6 +26,13 @@ export default async function EditStaffPage({ params }: { params: Promise<{ id: 
       <PageTitle title={staff.full_name} />
       <div className="space-y-6">
         <LoginPanel staffId={staff.id} hasLogin={Boolean(staff.user_id)} active={staff.active} />
+        <Link
+          href={`/owner/pay?staff=${staff.id}`}
+          className="flex min-h-14 items-center justify-between rounded-2xl bg-white px-4 font-semibold shadow-sm active:bg-slate-50"
+        >
+          {t("pay.staffLink")}
+          <ChevronRight size={22} className="text-slate-400" />
+        </Link>
         <section>
           <h2 className="mb-3 text-lg font-semibold">{t("staff.edit")}</h2>
           <StaffForm staff={staff} buses={(buses ?? []) as Bus[]} />

@@ -2,10 +2,11 @@
 
 import { useRef, useTransition } from "react";
 import { useI18n } from "@/i18n/client";
-import { Field, FormError, FormSuccess } from "@/components/ui/Field";
+import { CheckField, Field, FormError, FormSuccess } from "@/components/ui/Field";
+import type { PaySettings } from "@/lib/pay";
 import { useFormAction } from "@/lib/useFormAction";
 import type { FareValue } from "@/lib/types";
-import { addFare, removeFare, saveBusinessName } from "./actions";
+import { addFare, removeFare, saveBusinessName, savePaySettings } from "./actions";
 
 export function BusinessNameForm({ name }: { name: string }) {
   const { t } = useI18n();
@@ -75,5 +76,26 @@ export function FareEditor({ fares }: { fares: FareValue[] }) {
       </form>
       <FormError message={state?.error && t(state.error)} />
     </div>
+  );
+}
+
+export function PaySettingsForm({ pay }: { pay: PaySettings }) {
+  const { t } = useI18n();
+  const [state, onSubmit, pending] = useFormAction(savePaySettings);
+  return (
+    <form onSubmit={onSubmit} className="space-y-2">
+      <CheckField name="crewTakesPay" label={t("settings.crewTakesPay")} hint={t("settings.crewTakesPayHint")} defaultChecked={pay.crewTakesPay} />
+      <CheckField name="staffSeePay" label={t("settings.staffSeePay")} hint={t("settings.staffSeePayHint")} defaultChecked={pay.staffSeePay} />
+      <CheckField name="advances" label={t("settings.advances")} hint={t("settings.advancesHint")} defaultChecked={pay.advances} />
+      <button
+        type="submit"
+        disabled={pending}
+        className="min-h-12 w-full rounded-xl bg-brand font-semibold text-white disabled:opacity-50"
+      >
+        {pending ? t("common.loading") : t("common.save")}
+      </button>
+      <FormError message={state?.error && t(state.error)} />
+      {!pending && <FormSuccess message={state?.message && t(state.message)} />}
+    </form>
   );
 }

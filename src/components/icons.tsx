@@ -41,6 +41,13 @@ export const ReceiptIcon = (p: P) => (
     <path d="M9 8h6M9 12h6M9 16h3" />
   </Svg>
 );
+export const WalletIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M4 7a2 2 0 0 1 2-2h11v4" />
+    <rect x="4" y="9" width="16" height="11" rx="2" />
+    <path d="M16 14.5h1.5" />
+  </Svg>
+);
 export const GridIcon = (p: P) => (
   <Svg {...p}>
     <rect x="3" y="3" width="7" height="7" rx="1.5" />

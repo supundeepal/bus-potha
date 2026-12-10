@@ -9,6 +9,7 @@ import { Card } from "@/components/ui/Card";
 import type { ActionState } from "@/lib/form";
 import type { Direction } from "@/lib/crew";
 import { PlayIcon } from "@/components/icons";
+import { formatLKR } from "@/lib/format";
 import { closeDay, startDay, startTrip } from "./actions";
 
 export function StartDayForm({ dutyId, lastOdo }: { dutyId: string; lastOdo: number | null }) {
@@ -74,9 +75,28 @@ export function StartTripButtons({
   );
 }
 
-export function CloseDayForm({ dutyId, startOdo }: { dutyId: string; startOdo: number }) {
+export type CrewPayInput = { staffId: string; name: string; suggested: number };
+
+export function CloseDayForm({
+  dutyId,
+  startOdo,
+  pay,
+  income,
+  spent,
+}: {
+  dutyId: string;
+  startOdo: number;
+  /** Set when the conductor writes the wages taken from the collection. */
+  pay?: CrewPayInput[];
+  income: number;
+  spent: number;
+}) {
   const { t } = useI18n();
   const [state, onSubmit, pending] = useFormAction(closeDay.bind(null, dutyId));
+  const [amounts, setAmounts] = useState<Record<string, string>>(() =>
+    Object.fromEntries((pay ?? []).map((p) => [p.staffId, p.suggested > 0 ? String(p.suggested) : ""])),
+  );
+  const paid = Object.values(amounts).reduce((n, v) => n + (Number(v.replace(/,/g, "")) || 0), 0);
   return (
     <Card>
       <h2 className="mb-3 text-lg font-bold">{t("conductor.closeTitle")}</h2>
@@ -96,6 +116,30 @@ export function CloseDayForm({ dutyId, startOdo }: { dutyId: string; startOdo: n
           autoComplete="off"
           required
         />
+        {pay && pay.length > 0 && (
+          <fieldset className="space-y-3 rounded-xl bg-slate-50 p-3">
+            <legend className="sr-only">{t("pay.crewTitle")}</legend>
+            <p className="font-semibold">{t("pay.crewTitle")}</p>
+            {pay.map((p) => (
+              <Field
+                key={p.staffId}
+                label={p.name}
+                name={`pay_${p.staffId}`}
+                inputMode="decimal"
+                autoComplete="off"
+                value={amounts[p.staffId] ?? ""}
+                onChange={(e) => setAmounts((a) => ({ ...a, [p.staffId]: e.target.value }))}
+              />
+            ))}
+            <p className="text-sm text-slate-500">{t("pay.crewHint")}</p>
+            <p className="flex items-baseline justify-between gap-2 border-t border-slate-200 pt-2">
+              <span className="text-slate-700">{t("pay.handOver")}</span>
+              <span className="whitespace-nowrap text-xl font-bold" data-testid="hand-over">
+                {formatLKR(income - spent - paid)}
+              </span>
+            </p>
+          </fieldset>
+        )}
         <FormError message={state?.error && t(state.error, state.vars)} />
         <BigButton type="submit" variant="secondary" disabled={pending}>
           {pending ? t("common.loading") : t("conductor.closeDay")}

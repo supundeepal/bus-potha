@@ -9,10 +9,18 @@ import type { Bus, DutyDay, Route } from "@/lib/types";
 import type { Expense } from "@/lib/expenses";
 import { BusIllustration, GaugeIcon, PlayIcon, RouteIcon, UserIcon } from "@/components/icons";
 import { CloseDayForm, StartDayForm, StartTripButtons } from "./DutyForms";
+import { getPaySettings } from "@/lib/crew-pay";
+import { suggestedPay } from "@/lib/pay";
 
 export default async function CrewHome() {
   const { me, duties } = await getMyOpenDuties();
   const t = await getT();
+  const paySettings = await getPaySettings(me.orgId);
+  const payLink = paySettings.staffSeePay && (
+    <BigLink href="/c/pay" variant="secondary">
+      {t("pay.mine")}
+    </BigLink>
+  );
 
   if (duties.length === 0) {
     return (
@@ -21,6 +29,7 @@ export default async function CrewHome() {
           {t("conductor.hello")}, {me.fullName}
         </h1>
         <EmptyState>{t("conductor.noDuty")}</EmptyState>
+        {payLink}
       </div>
     );
   }
@@ -31,7 +40,8 @@ export default async function CrewHome() {
   const [{ data: buses }, { data: routes }, { data: crew }, { data: trips }, { data: expenses }] = await Promise.all([
     supabase.from("buses").select("id, reg_no, nickname").in("id", duties.map((d) => d.bus_id)),
     supabase.from("routes").select("*").in("id", duties.map((d) => d.route_id).filter(Boolean) as string[]),
-    supabase.from("staff").select("id, full_name").in("id", crewIds),
+    // RLS: own row and duty partners only
+    supabase.from("staff").select("id, full_name, pay_type, pay_rate").in("id", crewIds),
     supabase.from("trips").select("*").in("duty_day_id", dutyIds).order("trip_no"),
     // RLS: crew only see the expenses they entered themselves
     supabase.from("expenses").select("*").in("duty_day_id", dutyIds).order("created_at"),
@@ -180,7 +190,22 @@ export default async function CrewHome() {
               </Card>
 
               {writable && duty.start_odometer !== null && !running && counted.length > 0 && (
-                <CloseDayForm dutyId={duty.id} startOdo={duty.start_odometer} />
+                <CloseDayForm
+                  dutyId={duty.id}
+                  startOdo={duty.start_odometer}
+                  income={total}
+                  spent={expenseRows.filter((e) => e.duty_day_id === duty.id).reduce((n, e) => n + Number(e.amount), 0)}
+                  pay={
+                    paySettings.crewTakesPay
+                      ? [duty.conductor_id, duty.driver_id].flatMap((id) => {
+                          const s = (crew ?? []).find((x) => x.id === id);
+                          if (!s) return [];
+                          const trips = counted.filter((x) => x.status === "completed").length;
+                          return [{ staffId: s.id, name: s.full_name, suggested: suggestedPay(s, { trips, income: total }) }];
+                        })
+                      : undefined
+                  }
+                />
               )}
 
               <ExpenseList
@@ -194,6 +219,7 @@ export default async function CrewHome() {
           );
         }),
       )}
+      {payLink}
     </div>
   );
 }

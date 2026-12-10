@@ -3,7 +3,7 @@ import { requireOwner } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { getT } from "@/i18n/server";
 import { PageTitle } from "@/components/ui/Card";
-import { BusIcon, ChevronRight, RouteIcon, SettingsIcon, UsersIcon } from "@/components/icons";
+import { BusIcon, ChevronRight, RouteIcon, SettingsIcon, UsersIcon, WalletIcon } from "@/components/icons";
 import type { MessageKey } from "@/i18n/translate";
 
 /** Phone hub for the setup pages (the bottom bar has room for only four tabs). */
@@ -17,6 +17,7 @@ export default async function ManagePage() {
   const items: { href: string; label: MessageKey; Icon: typeof BusIcon; n?: number | null; tone: string }[] = [
     { href: "/owner/buses", label: "nav.buses", Icon: BusIcon, n: buses.count, tone: "bg-amber-100 text-amber-700" },
     { href: "/owner/staff", label: "nav.staff", Icon: UsersIcon, n: staff.count, tone: "bg-blue-100 text-blue-700" },
+    { href: "/owner/pay", label: "nav.pay", Icon: WalletIcon, tone: "bg-orange-100 text-orange-700" },
     { href: "/owner/routes", label: "nav.routes", Icon: RouteIcon, n: routes.count, tone: "bg-emerald-100 text-emerald-700" },
     { href: "/owner/settings", label: "nav.settings", Icon: SettingsIcon, tone: "bg-slate-200 text-slate-700" },
   ];

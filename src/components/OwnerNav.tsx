@@ -13,6 +13,7 @@ import {
   RouteIcon,
   SettingsIcon,
   UsersIcon,
+  WalletIcon,
 } from "@/components/icons";
 
 type Item = { href: string; label: MessageKey; Icon: typeof HomeIcon; match?: string[] };
@@ -26,7 +27,7 @@ const bottom: Item[] = [
     href: "/owner/manage",
     label: "nav.more",
     Icon: GridIcon,
-    match: ["/owner/buses", "/owner/staff", "/owner/routes", "/owner/settings"],
+    match: ["/owner/buses", "/owner/staff", "/owner/pay", "/owner/routes", "/owner/settings"],
   },
 ];
 
@@ -37,6 +38,7 @@ const side: Item[] = [
   bottom[2],
   { href: "/owner/buses", label: "nav.buses", Icon: BusIcon },
   { href: "/owner/staff", label: "nav.staff", Icon: UsersIcon },
+  { href: "/owner/pay", label: "nav.pay", Icon: WalletIcon },
   { href: "/owner/routes", label: "nav.routes", Icon: RouteIcon },
   { href: "/owner/settings", label: "nav.settings", Icon: SettingsIcon },
 ];
