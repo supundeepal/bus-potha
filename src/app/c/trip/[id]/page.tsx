@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getT } from "@/i18n/server";
 import { createClient } from "@/lib/supabase/server";
-import { canConduct, getMyDuty, previousSerials, type TicketEntry, type Trip } from "@/lib/crew";
+import { canConduct, getCrewShared, getMyDuty, previousSerials, type TicketEntry, type Trip } from "@/lib/crew";
 import { formatTimeLK } from "@/lib/format";
 import { Badge } from "@/components/ui/Card";
 import type { FareValue, Route } from "@/lib/types";
@@ -18,7 +18,7 @@ export default async function TripPage({ params }: { params: Promise<{ id: strin
   if (!trip) notFound();
   const { me, duty } = await getMyDuty(trip.duty_day_id);
   if (!duty) notFound();
-  if (!canConduct(me, duty) || trip.status === "cancelled") redirect("/c");
+  if (!canConduct(me, duty, await getCrewShared(duty.org_id)) || trip.status === "cancelled") redirect("/c");
 
   const [{ data: fares }, { data: entries }, { data: route }, { data: photos }, prev] = await Promise.all([
     supabase.from("fare_values").select("*").eq("org_id", duty.org_id).eq("active", true).order("amount"),

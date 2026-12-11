@@ -13,11 +13,11 @@ export async function getPaySettings(orgId: string): Promise<PaySettings> {
 }
 
 /**
- * The conductor writes the wages taken from the collection when closing the day.
+ * The crew member closing the day writes the wages taken from the collection.
  * Staff may not write payments themselves (RLS), so this uses the admin client;
- * the caller must already have checked canConduct(me, duty) and the switch.
- * Closing again (after the owner re-opens the day) replaces what the conductor
- * wrote before; payments written by the owner are never touched.
+ * the caller must already have checked canConduct(me, duty, shared) and the switch.
+ * Closing again (after the owner re-opens the day) replaces what either crew
+ * member wrote before; payments written by the owner are never touched.
  */
 export async function writeCrewPay(me: StaffContext, duty: DutyDay, amounts: { staffId: string; amount: number }[]) {
   const crew = [duty.conductor_id, duty.driver_id].filter(Boolean);
@@ -34,12 +34,14 @@ export async function writeCrewPay(me: StaffContext, duty: DutyDay, amounts: { s
       entered_by: me.userId,
     }));
   const admin = createAdminClient();
+  const { data: crewUsers } = await admin.from("staff").select("user_id").in("id", crew as string[]);
+  const writers = [me.userId, ...(crewUsers ?? []).map((u) => u.user_id as string | null)].filter((u): u is string => Boolean(u));
   const { error: delError } = await admin
     .from("staff_payments")
     .delete()
     .eq("duty_day_id", duty.id)
     .eq("kind", "wage")
-    .eq("entered_by", me.userId);
+    .in("entered_by", writers);
   if (delError) throw delError;
   if (rows.length) {
     const { error } = await admin.from("staff_payments").insert(rows);

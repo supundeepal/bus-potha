@@ -1,7 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { getT } from "@/i18n/server";
 import { createClient } from "@/lib/supabase/server";
-import { canAddExpense, getMyOpenDuties } from "@/lib/crew";
+import { canAddExpense, fuelOnlyFor, getCrewShared, getMyOpenDuties } from "@/lib/crew";
 import { receiptUrls, type Expense } from "@/lib/expenses";
 import { ExpenseForm } from "@/components/ExpenseForm";
 import { deleteCrewExpense, saveCrewExpense } from "../../expense-actions";
@@ -25,7 +25,7 @@ export default async function EditCrewExpense({ params }: { params: Promise<{ id
         action={saveCrewExpense.bind(null, duty.id, expense.id)}
         deleteAction={deleteCrewExpense.bind(null, expense.id)}
         cancelHref="/c"
-        fuelOnly={me.role === "driver"}
+        fuelOnly={fuelOnlyFor(me, duty, await getCrewShared(duty.org_id))}
         expense={{
           category: expense.category,
           amount: Number(expense.amount),

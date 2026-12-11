@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { getT } from "@/i18n/server";
 import { createClient } from "@/lib/supabase/server";
-import { canAddExpense, canConduct, getMyOpenDuties, lastOdometer, tripIncome, type TicketEntry, type Trip } from "@/lib/crew";
+import { canAddExpense, canConduct, getCrewShared, getMyOpenDuties, lastOdometer, tripIncome, type TicketEntry, type Trip } from "@/lib/crew";
 import { formatLKR, formatTimeLK, todayLK } from "@/lib/format";
 import { Badge, Card, EmptyState } from "@/components/ui/Card";
 import { BigLink } from "@/components/ui/BigButton";
@@ -15,7 +15,7 @@ import { suggestedPay } from "@/lib/pay";
 export default async function CrewHome() {
   const { me, duties } = await getMyOpenDuties();
   const t = await getT();
-  const paySettings = await getPaySettings(me.orgId);
+  const [paySettings, shared] = await Promise.all([getPaySettings(me.orgId), getCrewShared(me.orgId)]);
   const payLink = paySettings.staffSeePay && (
     <BigLink href="/c/pay" variant="secondary">
       {t("pay.mine")}
@@ -41,9 +41,9 @@ export default async function CrewHome() {
     supabase.from("buses").select("id, reg_no, nickname").in("id", duties.map((d) => d.bus_id)),
     supabase.from("routes").select("*").in("id", duties.map((d) => d.route_id).filter(Boolean) as string[]),
     // RLS: own row and duty partners only
-    supabase.from("staff").select("id, full_name, pay_type, pay_rate").in("id", crewIds),
+    supabase.from("staff").select("id, user_id, full_name, pay_type, pay_rate").in("id", crewIds),
     supabase.from("trips").select("*").in("duty_day_id", dutyIds).order("trip_no"),
-    // RLS: crew only see the expenses they entered themselves
+    // RLS: own expenses, plus the crew-mate's when both may enter everything
     supabase.from("expenses").select("*").in("duty_day_id", dutyIds).order("created_at"),
   ]);
   const expenseRows = (expenses ?? []) as Expense[];
@@ -62,7 +62,7 @@ export default async function CrewHome() {
           const route = ((routes ?? []) as Route[]).find((r) => r.id === duty.route_id);
           const dutyTrips = tripRows.filter((x) => x.duty_day_id === duty.id);
           const income = (x: Trip) => tripIncome(x, entryRows.filter((e) => e.trip_id === x.id));
-          const writable = canConduct(me, duty);
+          const writable = canConduct(me, duty, shared);
           const running = dutyTrips.find((x) => x.status === "in_progress");
           const counted = dutyTrips.filter((x) => x.status !== "cancelled");
           const total = counted.reduce((s, x) => s + income(x), 0);
@@ -213,7 +213,9 @@ export default async function CrewHome() {
                 expenses={expenseRows.filter((e) => e.duty_day_id === duty.id)}
                 writable={canAddExpense(me, duty)}
                 addHref={`/c/expense/new?duty=${duty.id}`}
-                income={me.role === "conductor" ? total : null}
+                income={writable ? total : null}
+                shared={shared}
+                byOther={(uid) => (uid && uid !== me.userId ? ((crew ?? []).find((x) => x.user_id === uid)?.full_name ?? "") : "")}
               />
             </div>
           );
@@ -230,19 +232,24 @@ function ExpenseList({
   writable,
   addHref,
   income,
+  shared,
+  byOther,
 }: {
   t: Awaited<ReturnType<typeof getT>>;
   expenses: Expense[];
   writable: boolean;
   addHref: string;
   income: number | null;
+  shared: boolean;
+  /** Name of whoever entered it, when it was not me. */
+  byOther: (uid: string | null) => string;
 }) {
   if (!writable && expenses.length === 0) return null;
   const spent = expenses.reduce((s, e) => s + Number(e.amount), 0);
   return (
     <Card>
       <div className="mb-3 flex items-baseline justify-between gap-2">
-        <h2 className="text-lg font-bold">{t("expense.mine")}</h2>
+        <h2 className="text-lg font-bold">{t(shared ? "expense.dayList" : "expense.mine")}</h2>
         <p className="text-right">
           <span className="block text-sm text-slate-500">{t("expense.total")}</span>
           <span className="text-xl font-bold text-red-700">{formatLKR(spent)}</span>
@@ -262,6 +269,7 @@ function ExpenseList({
                     {e.category === "fuel"
                       ? t("expense.litresAt", { l: Number(e.litres), odo: (e.odometer ?? 0).toLocaleString("en-LK") })
                       : (e.note ?? "")}
+                    {byOther(e.entered_by) && ` · ${byOther(e.entered_by)}`}
                   </p>
                 </div>
                 <span className="font-semibold">{formatLKR(e.amount)}</span>

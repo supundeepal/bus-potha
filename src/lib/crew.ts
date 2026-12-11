@@ -5,6 +5,8 @@ import { requireStaff, type StaffContext } from "@/lib/auth";
 import { addDays } from "@/lib/dates";
 import { todayLK, TIME_ZONE } from "@/lib/format";
 import type { DutyDay } from "@/lib/types";
+import { cache } from "react";
+import { readCrewSettings } from "@/lib/crew-settings";
 
 export type TripStatus = "in_progress" | "completed" | "cancelled";
 export type Direction = "up" | "down";
@@ -48,10 +50,25 @@ export function tripIncome(trip: Pick<Trip, "cash_no_ticket">, entries: Pick<Tic
   return entries.reduce((s, e) => s + Number(e.amount), 0) + Number(trip.cash_no_ticket);
 }
 
-/** Can this crew member write to this duty day right now? (UI mirror of public.can_conduct) */
-export function canConduct(me: StaffContext, duty: DutyDay) {
-  return me.role === "conductor" && duty.conductor_id === me.staffId && duty.status !== "closed" && openDutyDates().includes(duty.duty_date);
+/**
+ * Can this crew member write trips to this duty day right now? (UI mirror of public.can_conduct)
+ * The conductor always; the driver too when the owner lets both enter everything.
+ */
+export function canConduct(me: StaffContext, duty: DutyDay, shared: boolean) {
+  const onIt = duty.conductor_id === me.staffId || (shared && duty.driver_id === me.staffId);
+  return onIt && duty.status !== "closed" && openDutyDates().includes(duty.duty_date);
 }
+
+/** The driver may add fuel only, unless both may enter everything. */
+export const fuelOnlyFor = (me: StaffContext, duty: DutyDay, shared: boolean) =>
+  !shared && duty.driver_id === me.staffId && duty.conductor_id !== me.staffId;
+
+/** Is "both can enter everything" on for this business? (crew may read their organization) */
+export const getCrewShared = cache(async (orgId: string) => {
+  const supabase = await createClient();
+  const { data } = await supabase.from("organizations").select("settings").eq("id", orgId).maybeSingle();
+  return readCrewSettings(data?.settings).shared;
+});
 
 /** The logged-in crew member's duty days that are still open (RLS limits rows to their own). */
 export async function getMyOpenDuties() {

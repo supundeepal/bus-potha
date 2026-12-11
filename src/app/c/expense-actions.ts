@@ -3,11 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { canAddExpense, getMyDuty } from "@/lib/crew";
+import { canAddExpense, fuelOnlyFor, getCrewShared, getMyDuty } from "@/lib/crew";
 import { deleteReceipt, parseExpense, type Expense } from "@/lib/expenses";
 import { FormError, toState, type ActionState } from "@/lib/form";
 
-/** Conductor (any category) or driver (fuel only) adds / edits an expense for their duty day. */
+/** Crew add / edit an expense for their duty day (driver: fuel only unless both may enter everything). */
 export async function saveCrewExpense(
   dutyId: string,
   expenseId: string | null,
@@ -18,7 +18,7 @@ export async function saveCrewExpense(
     const { me, duty } = await getMyDuty(dutyId);
     if (!duty || !canAddExpense(me, duty)) throw new FormError("expense.notAllowed");
     const { row, receipt } = parseExpense(fd, duty.org_id);
-    if (me.role === "driver" && row.category !== "fuel") throw new FormError("expense.driverFuelOnly");
+    if (fuelOnlyFor(me, duty, await getCrewShared(duty.org_id)) && row.category !== "fuel") throw new FormError("expense.driverFuelOnly");
     const supabase = await createClient();
 
     if (expenseId) {

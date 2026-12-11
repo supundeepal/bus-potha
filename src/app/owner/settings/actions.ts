@@ -5,6 +5,7 @@ import { requireOwner } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { checkbox, requiredNumber, requiredText, toState, type ActionState } from "@/lib/form";
 import type { PaySettings } from "@/lib/pay";
+import type { CrewSettings } from "@/lib/crew-settings";
 
 export async function saveBusinessName(_prev: ActionState, fd: FormData): Promise<ActionState> {
   const owner = await requireOwner();
@@ -57,6 +58,20 @@ export async function savePaySettings(_prev: ActionState, fd: FormData): Promise
     advances: checkbox(fd, "advances"),
   };
   const settings = { ...((data?.settings as object | null) ?? {}), pay };
+  const { error } = await supabase.from("organizations").update({ settings }).eq("id", owner.orgId);
+  if (error) return { error: "errors.generic" };
+  revalidatePath("/owner", "layout");
+  revalidatePath("/c", "layout");
+  return { ok: true, message: "pay.saved" };
+}
+
+/** "Both can enter everything" (organizations.settings.crew.shared). */
+export async function saveCrewSettings(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  const owner = await requireOwner();
+  const supabase = await createClient();
+  const { data } = await supabase.from("organizations").select("settings").eq("id", owner.orgId).single();
+  const crew: CrewSettings = { shared: checkbox(fd, "shared") };
+  const settings = { ...((data?.settings as object | null) ?? {}), crew };
   const { error } = await supabase.from("organizations").update({ settings }).eq("id", owner.orgId);
   if (error) return { error: "errors.generic" };
   revalidatePath("/owner", "layout");

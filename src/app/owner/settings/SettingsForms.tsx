@@ -6,7 +6,8 @@ import { CheckField, Field, FormError, FormSuccess } from "@/components/ui/Field
 import type { PaySettings } from "@/lib/pay";
 import { useFormAction } from "@/lib/useFormAction";
 import type { FareValue } from "@/lib/types";
-import { addFare, removeFare, saveBusinessName, savePaySettings } from "./actions";
+import { addFare, removeFare, saveBusinessName, saveCrewSettings, savePaySettings } from "./actions";
+import type { CrewSettings } from "@/lib/crew-settings";
 
 export function BusinessNameForm({ name }: { name: string }) {
   const { t } = useI18n();
@@ -87,6 +88,25 @@ export function PaySettingsForm({ pay }: { pay: PaySettings }) {
       <CheckField name="crewTakesPay" label={t("settings.crewTakesPay")} hint={t("settings.crewTakesPayHint")} defaultChecked={pay.crewTakesPay} />
       <CheckField name="staffSeePay" label={t("settings.staffSeePay")} hint={t("settings.staffSeePayHint")} defaultChecked={pay.staffSeePay} />
       <CheckField name="advances" label={t("settings.advances")} hint={t("settings.advancesHint")} defaultChecked={pay.advances} />
+      <button
+        type="submit"
+        disabled={pending}
+        className="min-h-12 w-full rounded-xl bg-brand font-semibold text-white disabled:opacity-50"
+      >
+        {pending ? t("common.loading") : t("common.save")}
+      </button>
+      <FormError message={state?.error && t(state.error)} />
+      {!pending && <FormSuccess message={state?.message && t(state.message)} />}
+    </form>
+  );
+}
+
+export function CrewSettingsForm({ crew }: { crew: CrewSettings }) {
+  const { t } = useI18n();
+  const [state, onSubmit, pending] = useFormAction(saveCrewSettings);
+  return (
+    <form onSubmit={onSubmit} className="space-y-2">
+      <CheckField name="shared" label={t("settings.crewShared")} hint={t("settings.crewSharedHint")} defaultChecked={crew.shared} />
       <button
         type="submit"
         disabled={pending}

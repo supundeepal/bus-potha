@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { canConduct, getMyDuty, type Direction, type Trip } from "@/lib/crew";
+import { canConduct, getCrewShared, getMyDuty, type Direction, type Trip } from "@/lib/crew";
 import { FormError, optNumber, requiredNumber, toState, type ActionState } from "@/lib/form";
 import { getPaySettings, writeCrewPay } from "@/lib/crew-pay";
 
@@ -14,7 +14,7 @@ async function writableDuty(dutyId: string) {
 
 async function writableDutyAndMe(dutyId: string) {
   const { me, duty } = await getMyDuty(dutyId);
-  if (!duty || !canConduct(me, duty)) throw new FormError("conductor.notAllowed");
+  if (!duty || !canConduct(me, duty, await getCrewShared(duty.org_id))) throw new FormError("conductor.notAllowed");
   return { me, duty };
 }
 

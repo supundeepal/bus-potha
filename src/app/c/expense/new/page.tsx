@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { getT } from "@/i18n/server";
-import { canAddExpense, getMyDuty } from "@/lib/crew";
+import { canAddExpense, fuelOnlyFor, getCrewShared, getMyDuty } from "@/lib/crew";
 import { ExpenseForm } from "@/components/ExpenseForm";
 import { saveCrewExpense } from "../../expense-actions";
 
@@ -17,7 +17,7 @@ export default async function NewCrewExpense({ searchParams }: { searchParams: P
         orgId={duty.org_id}
         action={saveCrewExpense.bind(null, duty.id, null)}
         cancelHref="/c"
-        fuelOnly={me.role === "driver"}
+        fuelOnly={fuelOnlyFor(me, duty, await getCrewShared(duty.org_id))}
       />
     </div>
   );
